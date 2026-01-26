@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学享系统 - 首页大厅</title>
+    <!-- 新增：引入ECharts用于数据可视化 -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+    <style>
+        /* 全局样式 */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Microsoft YaHei", sans-serif; }
+        body { background-color: #f5f5f5; }
+
+        /* 整体布局：调整为三列（左侧菜单+可视化、中间内容、右侧日志） */
+        .container { display: flex; min-height: 100vh; }
+
+        /* 左侧侧边栏（新增可视化模块样式） */
+        .sidebar {
+            width: 240px;
+            background-color: #2c3e50;
+            color: white;
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-title {
+            text-align: center;
+            padding: 0 20px 20px;
+            border-bottom: 1px solid #34495e;
+            margin-bottom: 20px;
+        }
+        .menu-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .menu-item:hover { background-color: #34495e; }
+        .menu-item.active { background-color: #34495e; font-weight: bold; }
+        .menu-item a { color: white; text-decoration: none; display: block; }
+
+        /* 新增：左侧数据可视化模块 */
+        .visualization-module {
+            padding: 10px;
+            margin: 10px;
+            background: #3d5066;
+            border-radius: 5px;
+            height: 300px;
+        }
+        .visualization-module h4 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        .visualization-module .form-group {
+            margin-bottom: 8px;
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        .visualization-module input, .visualization-module select {
+            flex: 1;
+            padding: 4px;
+            border: none;
+            border-radius: 3px;
+            font-size: 12px;
+            min-width: 80px;
+        }
+        .visualization-module button {
+            padding: 4px 8px;
+            border: none;
+            border-radius: 3px;
+            background: #409EFF;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        #visual-chart {
+            width: 100%;
+            height: 200px;
+            margin-top: 10px;
+        }
+
+        /* 右侧日志侧边栏（新增） */
+        .log-sidebar {
+            width: 350px;
+            background: #f5f5f5;
+            padding: 20px;
+            border-left: 1px solid #ddd;
+            overflow-y: auto;
+        }
+        .log-sidebar h2 {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #333;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 10px;
+        }
+        .log-filter {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .log-filter select, .log-filter button {
+            padding: 6px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .log-filter button {
+            background: #409EFF;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        .log-item {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            background: white;
+        }
+        .log-item strong {
+            color: #333;
+            font-size: 14px;
+        }
+        .log-item .content {
+            color: #666;
+            font-size: 13px;
+            margin: 5px 0;
+        }
+        .log-item .time {
+            color: #999;
+            font-size: 12px;
+        }
+
+        /* 右侧主内容区 */
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            background-color: #f5f7fa;
+            overflow-y: auto;
+        }
+        .content-header {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .content-header h1 { color: #333; }
+        #username { color: #666; font-size: 16px; font-weight: normal; }
+
+        /* 模块容器：默认隐藏，仅激活的显示 */
+        .content-module { display: none; }
+        .content-module.active { display: block; }
+
+        /* 筛选栏样式（新增） */
+        .filter-bar {
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .filter-bar .form-group {
+            flex: 1;
+            min-width: 150px;
+        }
+        .filter-bar label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+        }
+        .filter-bar input, .filter-bar select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .filter-bar button {
+            padding: 8px 20px;
+            background: #409EFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            align-self: flex-end;
+        }
+
+        /* 大厅文件列表样式（新增下载次数列） */
+        .file-list {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .file-header {
+            display: grid;
+            grid-template-columns: 3fr 1fr 1fr 1fr 1fr 1fr; /* 新增下载次数列 */
+            padding: 12px 20px;
+            background-color: #ecf0f1;
+            font-weight: bold;
+            color: #333;
+        }
+        .file-item {
+            display: grid;
+            grid-template-columns: 3fr 1fr 1fr 1fr 1fr 1fr; /* 新增下载次数列 */
+            padding: 12px 20px;
+            border-bottom: 1px solid #ecf0f1;
+            align-items: center;
+        }
+        .file-item:hover { background-color: #f9f9f9; }
+        .download-btn {
+            color: #409EFF;
+            text-decoration: none;
+        }
+        .download-btn:hover { text-decoration: underline; }
+
+        /* 我的文件列表样式（新增下载次数列） */
+        #my-files-module .file-header {
+            grid-template-columns: 3fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 2fr; /* 新增下载次数列 */
+        }
+        #my-files-module .file-item {
+            grid-template-columns: 3fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr 2fr; /* 新增下载次数列 */
+        }
+
+        /* 上传模块样式（复用原有upload.html样式） */
+        .upload-container {
+            width: 600px;
+            margin: 0 auto;
+            padding: 30px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .upload-container h2 { text-align: center; margin-bottom: 30px; color: #333; }
+        .form-item { margin-bottom: 25px; }
+        label { display: block; margin-bottom: 8px; color: #666; font-weight: 500; }
+        input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px; }
+        input[type="text"]:focus { outline: none; border-color: #409EFF; }
+        .upload-area { border: 2px dashed #ddd; border-radius: 4px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-area:hover { border-color: #409EFF; background-color: #f9f9f9; }
+        .upload-icon { font-size: 40px; color: #409EFF; margin-bottom: 15px; }
+        .upload-text { color: #666; margin-bottom: 10px; }
+        .upload-tip { color: #999; font-size: 14px; }
+        .radio-group { display: flex; gap: 20px; margin-top: 10px; }
+        .radio-item { display: flex; align-items: center; gap: 5px; }
+        button { width: 100%; padding: 12px; background: #409EFF; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #66b1ff; }
+        #file-input { display: none; }
+        .link { text-align: center; margin-top: 20px; }
+        a { color: #409EFF; text-decoration: none; }
+
+        /* 搜索模块样式（新增排序选项、下载次数列） */
+        .search-container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .search-container h2 { text-align: center; margin-bottom: 30px; color: #333; }
+        .search-form { display: flex; gap: 15px; margin-bottom: 30px; flex-wrap: wrap; }
+        .form-group { flex: 1; min-width: 200px; }
+        select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px; }
+        input:focus, select:focus { outline: none; border-color: #409EFF; }
+        .search-btn { align-self: flex-end; padding: 10px 30px; background: #409EFF; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+        .search-btn:hover { background: #66b1ff; }
+        .file-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .file-table th, .file-table td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        .file-table th { background-color: #f9f9f9; color: #333; font-weight: 500; }
+        .no-data { text-align: center; padding: 50px; color: #999; }
+
+        /* 新增：排行榜模块样式 */
+        .ranking-module {
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .ranking-module h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .ranking-btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        .ranking-btn {
+            padding: 8px 20px;
+            background: #409EFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: auto;
+        }
+        .ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .ranking-table th, .ranking-table td {
+            padding: 10px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+        .ranking-table th {
+            background: #f9f9f9;
+        }
+
+        /* 弹窗样式（原有 + 新增举报/管理员弹窗） */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+            z-index: 999;
+            width: 300px;
+        }
+        .modal h3 { margin-bottom: 20px; text-align: center; }
+        .modal .radio-group { margin-bottom: 20px; justify-content: center; }
+        .modal-btn-group { display: flex; gap: 10px; }
+        .modal-btn { flex: 1; padding: 8px; border: none; border-radius: 4px; cursor: pointer; }
+        .confirm-btn { background: #409EFF; color: white; }
+        .cancel-btn { background: #999; color: white; }
+        .modal-mask {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 998;
+        }
+
+        /* 举报弹窗（新增） */
+        #reportModal {
+            width: 400px;
+        }
+        #reportModal textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            min-height: 100px;
+            resize: none;
+        }
+
+        /* 用户管理/举报列表弹窗（新增） */
+        .admin-modal {
+            width: 800px;
+        }
+        .admin-modal table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        .admin-modal th, .admin-modal td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        .admin-modal th {
+            background-color: #f9f9f9;
+        }
+        .admin-modal button {
+            width: auto;
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+<!-- 修复样式后的公告弹窗 -->
+<div id="notice-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center;">
+    <div style="background: white; width: 500px; max-width: 90%; border-radius: 12px; padding: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.15);">
+        <!-- 头部：系统+公告（同一行） + 右上角关闭按钮 -->
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #eee;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="color: #ff6b6b; font-size: 18px;">📢</span>
+                <span style="font-size: 18px; font-weight: 600; color: #333;">系统公告</span>
+            </div>
+            <button id="close-notice" style="background: none; border: none; font-size: 20px; color: #999; cursor: pointer; padding: 0 8px;">&times;</button>
+        </div>
+        <!-- 公告内容 -->
+        <div style="line-height: 1.8; color: #333; font-size: 14px; margin-bottom: 20px; padding: 0 8px;">
+            <ul style="margin: 0; padding-left: 20px;">
+                <li>禁止上传、传播色情、暴力、违法违规等不正当内容，违规账号将被永久封禁；</li>
+                <li>鼓励大家分享优质作业、学习资料、原创作品，共同营造积极的学习交流氛围；</li>
+                <li>如发现侵权、违规内容，可点击对应文件旁的「举报」按钮，管理员会及时处理。</li>
+            </ul>
+        </div>
+        <!-- 底部按钮 -->
+        <div style="text-align: center;">
+            <button id="confirm-notice" style="padding: 10px 30px; background: #409EFF; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">我知道了</button>
+        </div>
+    </div>
+</div>
+
+
+<div class="container">
+    <!-- 左侧功能菜单 + 数据可视化（新增） -->
+    <div class="sidebar">
+        <div class="sidebar-title">
+            <h2>学享系统</h2>
+        </div>
+        <div class="menu-item active" data-module="file-list-module">
+            <span>首页大厅</span>
+        </div>
+        <div class="menu-item" data-module="upload-module">
+            <span>上传文件</span>
+        </div>
+        <div class="menu-item" data-module="search-module">
+            <span>搜索文件</span>
+        </div>
+        <div class="menu-item" data-module="my-files-module">
+            <span>我的文件</span>
+        </div>
+        <!-- 新增：排行榜模块 -->
+        <div class="menu-item" data-module="ranking-module">
+            <span>上传/下载排行榜</span>
+        </div>
+        <!-- 新增：用户管理（仅管理员可见） -->
+        <div class="menu-item admin-only" style="display: none;" onclick="openUserListModal()">
+            <span>用户管理</span>
+        </div>
+        <!-- 新增：举报管理（仅管理员可见） -->
+        <div class="menu-item admin-only" style="display: none;" onclick="openReportListModal()">
+            <span>举报管理</span>
+        </div>
+        <div class="menu-item" onclick="logout()">
+            <span>退出登录</span>
+        </div>
+
+        <!-- 新增：数据可视化模块 -->
+        <div class="visualization-module">
+            <h4>上传/下载统计</h4>
+            <div class="form-group">
+                <input type="date" id="start-date" placeholder="开始日期">
+                <input type="date" id="end-date" placeholder="结束日期">
+            </div>
+            <div class="form-group">
+                <select id="visual-dimension">
+                    <option value="day">按日</option>
+                    <option value="month">按月</option>
+                    <option value="year">按年</option>
+                </select>
+                <select id="visual-type">
+                    <option value="upload">上传统计</option>
+                    <option value="download">下载统计</option>
+                </select>
+                <button onclick="loadVisualData()">查询</button>
+            </div>
+            <div id="visual-chart"></div>
+        </div>
+    </div>
+
+    <!-- 中间内容区 -->
+    <div class="main-content">
+        <div class="content-header">
+            <h1 id="module-title">公开文件大厅</h1>
+            <div id="username"></div> <!-- 显示用户名 -->
+        </div>
+
+        <!-- 模块1：大厅文件列表（默认激活，新增下载次数列） -->
+        <div class="content-module active" id="file-list-module">
+            <!-- 公开文件筛选栏 -->
+            <div class="filter-bar">
+                <div class="form-group">
+                    <label for="public-subject">所属学科</label>
+                    <input type="text" id="public-subject" placeholder="如：信息与计算科学">
+                </div>
+                <div class="form-group">
+                    <label for="public-file-type">文件类型</label>
+                    <select id="public-file-type">
+                        <option value="">全部类型</option>
+                        <option value="pdf">PDF</option>
+                        <option value="docx">Word</option>
+                        <option value="pptx">PPT</option>
+                        <option value="doc">Word旧版</option>
+                        <option value="ppt">PPT旧版</option>
+                        <option value="zip">压缩包</option>
+                        <option value="java">Java代码</option>
+                        <option value="py">Python代码</option>
+                    </select>
+                </div>
+                <button onclick="filterPublicFiles()">筛选</button>
+            </div>
+
+            <div class="file-list">
+                <div class="file-header">
+                    <div>文件名</div>
+                    <div>文件类型</div>
+                    <div>大小</div>
+                    <div>学科</div>
+                    <div>下载次数</div> <!-- 新增：下载次数列 -->
+                    <div>操作</div>
+                </div>
+                <div id="file-container"></div> <!-- 文件列表容器 -->
+            </div>
+        </div>
+
+        <!-- 模块2：上传文件（默认隐藏） -->
+        <div class="content-module" id="upload-module">
+            <div class="upload-container">
+                <h2>上传作业/文档</h2>
+                <div class="form-item">
+                    <label for="subject">所属学科</label>
+                    <input type="text" id="subject" placeholder="如：计算机组成原理、高等数学">
+                </div>
+                <div class="form-item">
+                    <label>文件权限</label>
+                    <div class="radio-group">
+                        <div class="radio-item">
+                            <input type="radio" name="isPublic" id="public" value="1" checked>
+                            <label for="public">公开（允许他人下载）</label>
+                        </div>
+                        <div class="radio-item">
+                            <input type="radio" name="isPublic" id="private" value="0">
+                            <label for="private">私有（仅自己可见）</label>
+                        </div>
+                    </div>
+                </div>
+                <!-- 新增水印选择项 -->
+                <div class="form-item">
+                    <label>水印设置</label>
+                    <div class="radio-group">
+                        <div class="radio-item">
+                            <input type="radio" name="isWatermark" id="watermark-yes" value="1">
+                            <label for="watermark-yes">添加水印（显示上传者用户名）</label>
+                        </div>
+                        <div class="radio-item">
+                            <input type="radio" name="isWatermark" id="watermark-no" value="0" checked>
+                            <label for="watermark-no">不添加水印</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-item">
+                    <label>选择文件</label>
+                    <div class="upload-area" onclick="document.getElementById('file-input').click()">
+                        <div class="upload-icon">📤</div>
+                        <div class="upload-text">点击或拖放文件到此处上传</div>
+                        <div class="upload-tip">支持 doc、pdf、zip、java、py 等格式，单文件最大100M</div>
+                        <input type="file" id="file-input" onchange="showFileName(this)">
+                    </div>
+                    <div id="file-name" style="margin-top: 10px; color: #333;"></div>
+                </div>
+                <button onclick="uploadFile()">确认上传</button>
+            </div>
+        </div>
+
+        <!-- 模块3：搜索文件（新增排序选项、下载次数列） -->
+        <div class="content-module" id="search-module">
+            <div class="search-container">
+                <h2>搜索公开作业/文档</h2>
+                <form class="search-form" onsubmit="event.preventDefault(); searchFile()">
+                    <div class="form-group">
+                        <label for="keyword">搜索关键词</label>
+                        <input type="text" id="keyword" placeholder="文件名、学科名称">
+                    </div>
+                    <div class="form-group">
+                        <label for="fileType">文件类型</label>
+                        <select id="fileType">
+                            <option value="">全部类型</option>
+                            <option value="doc">Word文档（doc）</option>
+                            <option value="pdf">PDF文档（pdf）</option>
+                            <option value="zip">压缩包（zip）</option>
+                            <option value="rar">压缩包（rar）</option>
+                            <option value="java">Java代码（java）</option>
+                            <option value="py">Python代码（py）</option>
+                            <option value="cpp">C++代码（cpp）</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="search-subject">所属学科</label>
+                        <input type="text" id="search-subject" placeholder="如：计算机组成原理">
+                    </div>
+                    <!-- 新增：排序选项 -->
+                    <div class="form-group">
+                        <label for="sort-by">排序方式</label>
+                        <select id="sort-by">
+                            <option value="upload_time">按上传时间</option>
+                            <option value="download_count">按下载次数</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="sort-order">排序顺序</label>
+                        <select id="sort-order">
+                            <option value="desc">降序</option>
+                            <option value="asc">升序</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="search-btn">搜索</button>
+                </form>
+
+                <!-- 搜索结果表格（新增下载次数列） -->
+                <table class="file-table">
+                    <thead>
+                        <tr>
+                            <th>文件名</th>
+                            <th>文件类型</th>
+                            <th>所属学科</th>
+                            <th>文件大小</th>
+                            <th>上传时间</th>
+                            <th>下载次数</th> <!-- 新增 -->
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="search-file-list">
+                        <tr class="no-data">
+                            <td colspan="7">请输入关键词搜索公开文件</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 模块4：我的文件（新增下载次数列） -->
+        <div class="content-module" id="my-files-module">
+            <div class="search-container">
+                <h2>我的文件空间</h2>
+                <!-- 我的文件筛选栏 -->
+                <div class="filter-bar">
+                    <div class="form-group">
+                        <label for="my-subject">所属学科</label>
+                        <input type="text" id="my-subject" placeholder="如：信息与计算科学">
+                    </div>
+                    <div class="form-group">
+                        <label for="my-file-type">文件类型</label>
+                        <select id="my-file-type">
+                            <option value="">全部类型</option>
+                            <option value="pdf">PDF</option>
+                            <option value="docx">Word</option>
+                            <option value="pptx">PPT</option>
+                            <option value="doc">Word旧版</option>
+                            <option value="ppt">PPT旧版</option>
+                            <option value="zip">压缩包</option>
+                            <option value="java">Java代码</option>
+                            <option value="py">Python代码</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="my-is-public">公开状态</label>
+                        <select id="my-is-public">
+                            <option value="">全部状态</option>
+                            <option value="1">公开</option>
+                            <option value="0">私有</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="my-is-watermarked">水印状态</label>
+                        <select id="my-is-watermarked">
+                            <option value="">全部状态</option>
+                            <option value="1">已加水印</option>
+                            <option value="0">未加水印</option>
+                        </select>
+                    </div>
+                    <button onclick="filterMyFiles()">筛选</button>
+                </div>
+
+                <div class="file-list">
+                    <div class="file-header">
+                        <div>文件名</div>
+                        <div>文件类型</div>
+                        <div>大小</div>
+                        <div>学科</div>
+                        <div>公开状态</div>
+                        <div>水印状态</div>
+                        <div>状态</div>
+                        <div>上传时间</div>
+                        <div>下载次数</div> <!-- 新增 -->
+                        <div>操作</div>
+                    </div>
+                    <div id="my-file-container"></div> <!-- 我的文件列表容器 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 新增：排行榜模块 -->
+        <div class="content-module" id="ranking-module">
+            <div class="search-container ranking-module">
+                <h2>上传/下载排行榜</h2>
+                <div class="ranking-btn-group">
+                    <button class="ranking-btn" onclick="loadRanking('upload')">上传排行榜</button>
+                    <button class="ranking-btn" onclick="loadRanking('download')">下载排行榜</button>
+                </div>
+                <div id="ranking-content">
+                    <div class="no-data">请选择排行榜类型查看</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增：右侧活动日志侧边栏 -->
+    <div class="log-sidebar">
+        <h2>我的活动日志</h2>
+        <!-- 日志筛选 -->
+        <div class="log-filter">
+            <select id="log-year"></select>
+            <select id="log-month"></select>
+            <select id="log-day"></select>
+            <button onclick="loadMyLogs()">筛选</button>
+        </div>
+        <!-- 日志列表 -->
+        <div id="my-logs-list">
+            <div class="no-data">加载中...</div>
+        </div>
+    </div>
+</div>
+
+<!-- 原有：修改公开状态弹窗 -->
+<div class="modal" id="public-modal">
+    <h3>修改公开状态</h3>
+    <div class="radio-group">
+        <div class="radio-item">
+            <input type="radio" name="new-public" id="new-public-1" value="1">
+            <label for="new-public-1">公开</label>
+        </div>
+        <div class="radio-item">
+            <input type="radio" name="new-public" id="new-public-0" value="0">
+            <label for="new-public-0">私有</label>
+        </div>
+    </div>
+    <input type="hidden" id="modal-file-id">
+    <div class="modal-btn-group">
+        <button class="modal-btn confirm-btn" onclick="confirmUpdatePublic()">确认</button>
+        <button class="modal-btn cancel-btn" onclick="closeModal()">取消</button>
+    </div>
+</div>
+
+<!-- 新增：举报弹窗 -->
+<div class="modal" id="reportModal">
+    <h3>举报文件</h3>
+    <input type="hidden" id="reportFileId">
+    <div class="form-item">
+        <label for="reportReason">举报原因</label>
+        <textarea id="reportReason" placeholder="请描述举报原因（如：淫秽、违法、侵权、垃圾信息等）"></textarea>
+    </div>
+    <div class="modal-btn-group">
+        <button class="modal-btn confirm-btn" onclick="submitReport()">提交举报</button>
+        <button class="modal-btn cancel-btn" onclick="closeModal()">取消</button>
+    </div>
+</div>
+
+<!-- 新增：封号时间选择弹窗（嵌套在userListModal中） -->
+<div class="modal admin-modal" id="userListModal">
+    <h3>用户管理</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>用户ID</th>
+                <th>用户名</th>
+                <th>角色</th>
+                <th>状态</th>
+                <th>封禁到期时间</th> <!-- 新增列 -->
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="userListBody"></tbody>
+    </table>
+    <div class="modal-btn-group" style="justify-content: flex-end; margin-top: 10px;">
+        <button class="modal-btn cancel-btn" onclick="closeModal()">关闭</button>
+    </div>
+</div>
+
+<!-- 新增：封号时间选择弹窗 -->
+<div class="modal" id="banTimeModal">
+    <h3>设置封号时间</h3>
+    <input type="hidden" id="banTargetUserId">
+    <div class="form-item">
+        <label for="banEndTime">封号到期时间</label>
+        <input type="datetime-local" id="banEndTime" required>
+        <div style="font-size: 12px; color: #999; margin-top: 5px;">
+            留空=永久封禁，选择时间=限时封禁
+        </div>
+    </div>
+    <div class="modal-btn-group">
+        <button class="modal-btn confirm-btn" onclick="confirmBanWithTime()">确认封号</button>
+        <button class="modal-btn cancel-btn" onclick="closeModal()">取消</button>
+    </div>
+</div>
+
+<!-- 新增：举报列表弹窗 -->
+<div class="modal admin-modal" id="reportListModal">
+    <h3>举报管理</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>举报ID</th>
+                <th>文件ID/名称</th>
+                <th>举报人</th>
+                <th>举报原因</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="reportListBody"></tbody>
+    </table>
+    <div class="modal-btn-group" style="justify-content: flex-end; margin-top: 10px;">
+        <button class="modal-btn cancel-btn" onclick="closeModal()">关闭</button>
+    </div>
+</div>
+
+<!-- 遮罩层 -->
+<div class="modal-mask" id="modal-mask"></div>
+
+<script src="common.js"></script>
+<script>
+    // 初始化ECharts实例
+    var myChart = echarts.init(document.getElementById('visual-chart'));
+
+    // 页面加载初始化
+    window.onload = function() {
+        // 初始化用户信息
+        checkLogin();
+        getUserInfo();
+        loadPublicFiles();
+        loadMyFiles();
+
+        // 初始化日志筛选下拉框
+        initLogFilter();
+
+        // 初始化可视化默认日期
+        const now = new Date();
+        const startDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,0)}-01`;
+        const endDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,0)}-${String(now.getDate()).padStart(2,0)}`;
+        document.getElementById('start-date').value = startDate;
+        document.getElementById('end-date').value = endDate;
+
+        // 加载个人活动日志
+        loadMyLogs();
+
+        // 初始化菜单切换
+        document.querySelectorAll('.menu-item').forEach(item => {
+            if (item.hasAttribute('data-module')) {
+                item.addEventListener('click', function() {
+                    // 切换菜单激活状态
+                    document.querySelectorAll('.menu-item').forEach(mi => mi.classList.remove('active'));
+                    this.classList.add('active');
+                    // 切换模块显示
+                    const moduleId = this.getAttribute('data-module');
+                    document.querySelectorAll('.content-module').forEach(module => {
+                        module.classList.remove('active');
+                        if (module.id === moduleId) {
+                            module.classList.add('active');
+                            document.getElementById('module-title').textContent = this.textContent.trim();
+                        }
+                    });
+                });
+            }
+        });
+
+        // 公告弹窗逻辑
+        if (!localStorage.getItem('notice_read')) {
+            document.getElementById('notice-modal').style.display = 'flex';
+        }
+        document.getElementById('close-notice').onclick = function() {
+            document.getElementById('notice-modal').style.display = 'none';
+            localStorage.setItem('notice_read', '1');
+        };
+        document.getElementById('confirm-notice').onclick = function() {
+            document.getElementById('notice-modal').style.display = 'none';
+            localStorage.setItem('notice_read', '1');
+        };
+    };
+
+    // 初始化日志筛选下拉框（年/月/日）
+    function initLogFilter() {
+        const now = new Date();
+        const yearSelect = document.getElementById('log-year');
+        const monthSelect = document.getElementById('log-month');
+        const daySelect = document.getElementById('log-day');
+
+        // 初始化年份（近5年）
+        for (let i = now.getFullYear(); i >= now.getFullYear() - 5; i--) {
+            const option = document.createElement('option');
+            option.value = i;
+            option.textContent = i + '年';
+            yearSelect.appendChild(option);
+        }
+
+        // 初始化月份
+        for (let i = 1; i <= 12; i++) {
+            const option = document.createElement('option');
+            option.value = i;
+            option.textContent = i + '月';
+            monthSelect.appendChild(option);
+        }
+
+        // 初始化日期
+        for (let i = 1; i <= 31; i++) {
+            const option = document.createElement('option');
+            option.value = i;
+            option.textContent = i + '日';
+            daySelect.appendChild(option);
+        }
+    }
+
+    // 显示文件名函数
+    function showFileName(input) {
+        if (input.files.length > 0) {
+            document.getElementById("file-name").textContent = input.files[0].name;
+        }
+    }
+
+    // 上传文件函数（兜底，优先用common.js的）
+    function uploadFile() {
+        const subject = document.getElementById("subject").value.trim();
+        const isPublic = document.querySelector('input[name="isPublic"]:checked').value;
+        const isWatermark = document.querySelector('input[name="isWatermark"]:checked').value;
+        const fileInput = document.getElementById("file-input");
+        const file = fileInput.files[0];
+
+        // 基础校验
+        if (!subject) {
+            showMsg("请输入所属学科", true);
+            return;
+        }
+        if (!file) {
+            showMsg("请选择要上传的文件", true);
+            return;
+        }
+
+        // 构造Query参数
+        const queryParams = new URLSearchParams();
+        queryParams.append("subject", subject);
+        queryParams.append("is_public", isPublic);
+        queryParams.append("is_watermark", isWatermark);
+        const requestUrl = `${BASE_URL}/file/upload?${queryParams.toString()}`;
+
+        // FormData仅存放文件
+        const formData = new FormData();
+        formData.append("file", file);
+
+        // 发起上传请求
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", requestUrl);
+        xhr.setRequestHeader("token", localStorage.getItem("token"));
+
+        xhr.onload = function() {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                const res = JSON.parse(xhr.responseText);
+                showMsg("文件上传成功！", false);
+                // 重置表单
+                fileInput.value = "";
+                document.getElementById("file-name").textContent = "";
+                document.getElementById("subject").value = "";
+                // 重新加载文件列表
+                loadMyFiles();
+            } else {
+                let errMsg = "上传失败";
+                try {
+                    const errRes = JSON.parse(xhr.responseText);
+                    errMsg = errRes.detail || errMsg;
+                } catch (e) {}
+                showMsg(errMsg, true);
+            }
+        };
+
+        xhr.onerror = function() {
+            showMsg("网络错误，请检查后端服务", true);
+        };
+
+        xhr.send(formData);
+    }
+
+    // 搜索文件函数（新增排序参数）
+    function searchFile() {
+        const keyword = document.getElementById("keyword").value.trim();
+        const fileType = document.getElementById("fileType").value;
+        const subject = document.getElementById("search-subject").value.trim();
+        const sortBy = document.getElementById("sort-by").value;
+        const sortOrder = document.getElementById("sort-order").value;
+        const fileList = document.getElementById("search-file-list");
+
+        // 显示加载状态
+        fileList.innerHTML = '<tr class="no-data"><td colspan="7">正在搜索...</td></tr>';
+
+        // 调用搜索接口
+        getRequest(
+            "/file/search",
+            {
+                keyword: keyword,
+                fileType: fileType,
+                subject: subject,
+                sort_by: sortBy,
+                sort_order: sortOrder
+            },
+            function(res) {
+                const data = res.data;
+                if (data.length === 0) {
+                    fileList.innerHTML = '<tr class="no-data"><td colspan="7">未找到匹配的文件</td></tr>';
+                    return;
+                }
+
+                // 渲染搜索结果（新增下载次数）
+                let html = "";
+                data.forEach(file => {
+                    const fileSize = formatFileSize(file.file_size);
+                    // 修改下载链接为后端下载接口
+                    const downloadUrl = `${BASE_URL}/file/download/${file.id}`;
+                    html += `
+                        <tr>
+                            <td>${file.file_name}</td>
+                            <td>${file.file_type || "未知"}</td>
+                            <td>${file.subject || "未分类"}</td>
+                            <td>${fileSize}</td>
+                            <td>${file.upload_time || "未知时间"}</td>
+                            <td>${file.download_count || 0}</td>
+                            <td><a href="${downloadUrl}" class="download-btn" target="_blank">下载</a></td>
+                        </tr>
+                    `;
+                });
+                fileList.innerHTML = html;
+            },
+            function(err) {
+                showMsg(err, true);
+                fileList.innerHTML = '<tr class="no-data"><td colspan="7">搜索失败，请重试</td></tr>';
+            }
+        );
+    }
+
+    // ========== 新增：筛选相关函数 ==========
+    // 公开文件筛选
+    function filterPublicFiles() {
+        const subject = document.getElementById("public-subject").value.trim();
+        const fileType = document.getElementById("public-file-type").value;
+        loadPublicFiles(subject, fileType);
+    }
+
+    // 我的文件筛选
+    function filterMyFiles() {
+        const subject = document.getElementById("my-subject").value.trim();
+        const fileType = document.getElementById("my-file-type").value;
+        const isPublic = document.getElementById("my-is-public").value;
+        const isWatermarked = document.getElementById("my-is-watermarked").value;
+        loadMyFiles(subject, fileType, isPublic, isWatermarked);
+    }
+
+    // ========== 新增：统计/日志/排行榜/可视化函数 ==========
+    // 加载个人活动日志
+    function loadMyLogs() {
+        const year = document.getElementById('log-year').value;
+        const month = document.getElementById('log-month').value;
+        const day = document.getElementById('log-day').value;
+        const params = {};
+        if (year) params.year = year;
+        if (month) params.month = month;
+        if (day) params.day = day;
+
+        getRequest(
+            "/stats/my-logs",
+            params,
+            function(res) {
+                const logList = document.getElementById('my-logs-list');
+                if (res.code === 200 && res.data.length > 0) {
+                    logList.innerHTML = res.data.map(log => `
+                        <div class="log-item">
+                            <strong>${log.operation_type}</strong>
+                            <div class="content">${log.operation_content}</div>
+                            <div class="time">${log.operation_time} | ${log.file_name}</div>
+                        </div>
+                    `).join('');
+                } else {
+                    logList.innerHTML = '<div class="no-data">暂无操作日志</div>';
+                }
+            },
+            function(err) {
+                showMsg("加载日志失败：" + err, true);
+                document.getElementById('my-logs-list').innerHTML = '<div class="no-data">加载日志失败</div>';
+            }
+        );
+    }
+
+    // 加载排行榜
+    function loadRanking(type) {
+        getRequest(
+            "/stats/rankings",
+            { type: type },
+            function(res) {
+                const rankingContent = document.getElementById('ranking-content');
+                if (res.code === 200 && res.data.length > 0) {
+                    rankingContent.innerHTML = `
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>排名</th>
+                                    <th>用户名</th>
+                                    <th>${type === 'upload' ? '上传数量' : '下载数量'}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${res.data.map(item => `
+                                    <tr>
+                                        <td>${item.rank}</td>
+                                        <td>${item.username}</td>
+                                        <td>${item.count}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    `;
+                } else {
+                    rankingContent.innerHTML = `<div class="no-data">暂无${type === 'upload' ? '上传' : '下载'}数据</div>`;
+                }
+            },
+            function(err) {
+                showMsg("加载排行榜失败：" + err, true);
+                document.getElementById('ranking-content').innerHTML = '<div class="no-data">加载失败</div>';
+            }
+        );
+    }
+
+    // 加载可视化数据
+    function loadVisualData() {
+        const startDate = document.getElementById('start-date').value;
+        const endDate = document.getElementById('end-date').value;
+        const dimension = document.getElementById('visual-dimension').value;
+        const type = document.getElementById('visual-type').value;
+
+        if (!startDate || !endDate) {
+            showMsg("请选择开始和结束日期", true);
+            return;
+        }
+
+        getRequest(
+            "/stats/visualization",
+            {
+                start_date: startDate,
+                end_date: endDate,
+                dimension: dimension,
+                type: type
+            },
+            function(res) {
+                if (res.code === 200 && res.data.length > 0) {
+                    const xAxisData = res.data.map(item => item.time);
+                    const yAxisData = res.data.map(item => item.count);
+
+                    const option = {
+                        xAxis: { type: 'category', data: xAxisData },
+                        yAxis: { type: 'value', name: type === 'upload' ? '上传次数' : '下载次数' },
+                        series: [{
+                            data: yAxisData,
+                            type: 'bar',
+                            name: type === 'upload' ? '上传次数' : '下载次数'
+                        }],
+                        tooltip: { trigger: 'axis' },
+                        grid: { left: '10%', right: '4%', bottom: '10%' }
+                    };
+
+                    myChart.setOption(option);
+                } else {
+                    showMsg("暂无统计数据", false);
+                    myChart.setOption({
+                        xAxis: { data: [] },
+                        yAxis: {},
+                        series: [{ data: [] }]
+                    });
+                }
+            },
+            function(err) {
+                showMsg("加载统计数据失败：" + err, true);
+            }
+        );
+    }
+</script>
+</body>
+</html>

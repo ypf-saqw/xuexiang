@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>文件搜索 - 学享系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", sans-serif; background-color: #f5f5f5; }
+        .header { background: white; padding: 15px 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 20px; font-weight: bold; color: #409EFF; }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .logout-btn { color: #F56C6C; cursor: pointer; }
+        .container { width: 90%; max-width: 1200px; margin: 50px auto; padding: 30px; background: white; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; margin-bottom: 30px; color: #333; }
+        .search-form { display: flex; gap: 15px; margin-bottom: 30px; flex-wrap: wrap; }
+        .form-group { flex: 1; min-width: 200px; }
+        label { display: block; margin-bottom: 8px; color: #666; font-weight: 500; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px; }
+        input:focus, select:focus { outline: none; border-color: #409EFF; }
+        .search-btn { align-self: flex-end; padding: 10px 30px; background: #409EFF; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+        .search-btn:hover { background: #66b1ff; }
+        .file-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .file-table th, .file-table td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        .file-table th { background-color: #f9f9f9; color: #333; font-weight: 500; }
+        .download-btn { color: #409EFF; cursor: pointer; text-decoration: none; }
+        .download-btn:hover { text-decoration: underline; }
+        .no-data { text-align: center; padding: 50px; color: #999; }
+        .link { text-align: center; margin-top: 20px; }
+        a { color: #409EFF; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <div class="header">
+        <div class="logo">作业借鉴系统</div>
+        <div class="user-info">
+            <span id="username">欢迎回来，用户</span>
+            <span class="logout-btn" onclick="logout()">退出登录</span>
+        </div>
+    </div>
+
+    <!-- 搜索容器 -->
+    <div class="container">
+        <h2>搜索公开作业/文档</h2>
+        <form class="search-form" onsubmit="event.preventDefault(); searchFile()">
+            <div class="form-group">
+                <label for="keyword">搜索关键词</label>
+                <input type="text" id="keyword" placeholder="文件名、学科名称">
+            </div>
+            <div class="form-group">
+                <label for="fileType">文件类型</label>
+                <select id="fileType">
+                    <option value="">全部类型</option>
+                    <option value="doc">Word文档（doc）</option>
+                    <option value="pdf">PDF文档（pdf）</option>
+                    <option value="zip">压缩包（zip）</option>
+                    <option value="rar">压缩包（rar）</option>
+                    <option value="java">Java代码（java）</option>
+                    <option value="py">Python代码（py）</option>
+                    <option value="cpp">C++代码（cpp）</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="subject">所属学科</label>
+                <input type="text" id="subject" placeholder="如：计算机组成原理">
+            </div>
+            <button type="submit" class="search-btn">搜索</button>
+        </form>
+
+        <!-- 文件列表表格 -->
+        <table class="file-table">
+            <thead>
+                <tr>
+                    <th>文件名</th>
+                    <th>文件类型</th>
+                    <th>所属学科</th>
+                    <th>文件大小</th>
+                    <th>上传时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="file-list">
+                <tr class="no-data">
+                    <td colspan="6">请输入关键词搜索公开文件</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="link">
+            分享你的作业/文档？<a href="upload.html">立即上传</a>
+        </div>
+    </div>
+
+    <script src="common.js"></script>
+    <script>
+        // 页面加载时验证登录状态
+        window.onload = function() {
+            if (!checkLogin()) return;
+            // 显示当前用户名
+            const username = localStorage.getItem("username");
+            document.getElementById("username").textContent = `欢迎回来，${username}`;
+        };
+
+        // 格式化文件大小（字节转MB/KB）
+        function formatFileSize(size) {
+            if (size >= 1024 * 1024) {
+                return (size / (1024 * 1024)).toFixed(2) + " MB";
+            } else if (size >= 1024) {
+                return (size / 1024).toFixed(2) + " KB";
+            } else {
+                return size + " B";
+            }
+        }
+
+        // 搜索文件
+        function searchFile() {
+            const keyword = document.getElementById("keyword").value.trim();
+            const fileType = document.getElementById("fileType").value;
+            const subject = document.getElementById("subject").value.trim();
+            const fileList = document.getElementById("file-list");
+
+            // 显示加载状态
+            fileList.innerHTML = '<tr class="no-data"><td colspan="6">正在搜索...</td></tr>';
+
+            // 调用搜索接口
+            getRequest(
+                "/file/search",
+                { keyword: keyword, fileType: fileType, subject: subject },
+                function(res) {
+                    const data = res.data;
+                    if (data.length === 0) {
+                        fileList.innerHTML = '<tr class="no-data"><td colspan="6">未找到匹配的文件</td></tr>';
+                        return;
+                    }
+
+                    // 渲染文件列表
+                    let html = "";
+                    data.forEach(file => {
+                        html += `
+                            <tr>
+                                <td>${file.file_name}</td>
+                                <td>${file.file_type || "未知"}</td>
+                                <td>${file.subject || "未分类"}</td>
+                                <td>${formatFileSize(file.file_size)}</td>
+                                <td>${file.upload_time}</td>
+                                <td><a href="${file.file_url}" class="download-btn" target="_blank">下载</a></td>
+                            </tr>
+                        `;
+                    });
+                    fileList.innerHTML = html;
+                },
+                function(err) {
+                    showMsg(err, true);
+                    fileList.innerHTML = '<tr class="no-data"><td colspan="6">搜索失败，请重试</td></tr>';
+                }
+            );
+        }
+    </script>
+</body>
+</html>
